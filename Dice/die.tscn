@@ -1,0 +1,52 @@
+[gd_scene format=3 uid="uid://bfkgj3u7yk310"]
+
+[ext_resource type="Script" uid="uid://dfpe0i2xkp0y2" path="res://Dice/die.gd" id="1_gxo0y"]
+[ext_resource type="PackedScene" uid="uid://gb0efi7hx34x" path="res://Dice/rounded_dice.tscn" id="2_s10sw"]
+[ext_resource type="PackedScene" uid="uid://b54dfat7njl0i" path="res://Dice/dieRayCast.tscn" id="3_muu1c"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_q3244"]
+size = Vector3(2, 2, 2)
+
+[node name="Die" type="RigidBody3D" unique_id=2822393]
+gravity_scale = 2.0
+freeze = true
+script = ExtResource("1_gxo0y")
+
+[node name="Rounded Dice" parent="." unique_id=1523133584 instance=ExtResource("2_s10sw")]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=738815190]
+shape = SubResource("BoxShape3D_q3244")
+
+[node name="RayCasts" type="Node3D" parent="." unique_id=1429440261]
+
+[node name="DieRayCast1" parent="RayCasts" unique_id=424371036 instance=ExtResource("3_muu1c")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0)
+target_position = Vector3(0.2, 0, 0)
+oppSide = 6
+
+[node name="DieRayCast2" parent="RayCasts" unique_id=1238581285 instance=ExtResource("3_muu1c")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+target_position = Vector3(0, 0.2, 0)
+oppSide = 5
+
+[node name="DieRayCast3" parent="RayCasts" unique_id=640896632 instance=ExtResource("3_muu1c")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1)
+target_position = Vector3(0, 0, 0.2)
+oppSide = 4
+
+[node name="DieRayCast4" parent="RayCasts" unique_id=202815221 instance=ExtResource("3_muu1c")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1)
+target_position = Vector3(0, 0, -0.2)
+oppSide = 3
+
+[node name="DieRayCast5" parent="RayCasts" unique_id=1689056537 instance=ExtResource("3_muu1c")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+target_position = Vector3(0, -0.2, 0)
+oppSide = 2
+
+[node name="DieRayCast6" parent="RayCasts" unique_id=2063945244 instance=ExtResource("3_muu1c")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 0)
+target_position = Vector3(-0.2, 0, 0)
+oppSide = 1
+
+[connection signal="sleeping_state_changed" from="." to="." method="_on_sleeping_state_changed"]

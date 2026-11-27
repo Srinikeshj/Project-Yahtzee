@@ -1,0 +1,85 @@
+[gd_scene format=3 uid="uid://ceqbojogvm27d"]
+
+[ext_resource type="PackedScene" uid="uid://cg65yb87odc0f" path="res://FloorTemp.tscn" id="1_h3vfs"]
+[ext_resource type="PackedScene" uid="uid://bfkgj3u7yk310" path="res://Dice/die.tscn" id="2_eksyt"]
+[ext_resource type="Script" uid="uid://meftj4olpb2b" path="res://ScoreManager.gd" id="3_eksyt"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_u3ios"]
+bounce = 0.6
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_c44cd"]
+size = Vector3(50, 0.1, 50)
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_4u5p3"]
+bounce = 1.2
+
+[node name="SampleDiceRoll" type="Node3D" unique_id=1937306537]
+
+[node name="Rounded Dice" parent="." unique_id=1523133584 instance=ExtResource("1_h3vfs")]
+transform = Transform3D(30, 0, 0, 0, 0.1, 0, 0, 0, 30, 0, 0, 0)
+
+[node name="StaticBody3D" type="StaticBody3D" parent="." unique_id=1421864209]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+physics_material_override = SubResource("PhysicsMaterial_u3ios")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" unique_id=1539322167]
+shape = SubResource("BoxShape3D_c44cd")
+
+[node name="Wall" type="StaticBody3D" parent="." unique_id=356406403]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 1, -4)
+physics_material_override = SubResource("PhysicsMaterial_4u5p3")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Wall" unique_id=1294852482]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -19, 8.34465e-07)
+shape = SubResource("BoxShape3D_c44cd")
+
+[node name="Wall2" type="StaticBody3D" parent="." unique_id=870884729]
+transform = Transform3D(-4.371139e-08, -1, 4.371139e-08, 0, -4.371139e-08, -1, 1, -4.371139e-08, 1.9106855e-15, 8, 1, 0)
+physics_material_override = SubResource("PhysicsMaterial_4u5p3")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Wall2" unique_id=815475756]
+transform = Transform3D(1, 0, 0, 0, 1, -8.351872e-23, 0, -8.351872e-23, 1, 9.616506e-07, 22, -1.013279e-06)
+shape = SubResource("BoxShape3D_c44cd")
+
+[node name="Wall3" type="StaticBody3D" parent="." unique_id=1222090501]
+transform = Transform3D(4.3711392e-08, 8.742278e-08, 1, -1, 4.3711392e-08, 4.3711385e-08, -4.3711385e-08, -1, 8.742278e-08, 0, 0.99999994, 4)
+physics_material_override = SubResource("PhysicsMaterial_4u5p3")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Wall3" unique_id=1710487099]
+transform = Transform3D(1, 0, -2.6865725e-16, 0, 1, 0, -2.6865683e-16, 0, 1, -9.536743e-07, -21, 1.8358784e-06)
+shape = SubResource("BoxShape3D_c44cd")
+
+[node name="Wall4" type="StaticBody3D" parent="." unique_id=105924981]
+transform = Transform3D(4.371138e-08, 1, -1.3113416e-07, -1, 4.3711392e-08, 4.3711385e-08, 4.3711395e-08, 1.3113416e-07, 1, -19, 0.99999994, 0)
+physics_material_override = SubResource("PhysicsMaterial_4u5p3")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Wall4" unique_id=170827245]
+transform = Transform3D(1, -1.3733708e-15, 0, -1.3733703e-15, 1, 0, 0, 0, 1, 1.1324883e-06, 26, -3.409488e-06)
+shape = SubResource("BoxShape3D_c44cd")
+
+[node name="Die" type="Node" parent="." unique_id=1837286917]
+
+[node name="Die" parent="Die" unique_id=2822393 instance=ExtResource("2_eksyt")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -7)
+freeze_mode = 1
+
+[node name="SpotLight3D" type="SpotLight3D" parent="." unique_id=1825085439]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 20, 0)
+light_energy = 100.0
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=97954551]
+transform = Transform3D(-4.371139e-08, -1, -4.3711385e-08, 0, -4.3711385e-08, 1, -1, 4.371139e-08, 1.9106853e-15, 0, 25, -2.842171e-14)
+
+[node name="TextEdit" type="TextEdit" parent="." unique_id=511158309]
+anchors_preset = -1
+anchor_right = 5.6600003
+anchor_bottom = 5.531
+offset_right = -6212.3203
+offset_bottom = -3423.0881
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/background_color = Color(0.34, 0.34, 0.34, 0)
+text = "HELLo"
+
+[node name="Score" type="Node" parent="TextEdit" unique_id=1508685055 node_paths=PackedStringArray("dice_root")]
+script = ExtResource("3_eksyt")
+dice_root = NodePath("../../Die")

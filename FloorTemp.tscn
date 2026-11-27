@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://cg65yb87odc0f"]
+
+[ext_resource type="PackedScene" uid="uid://xfb4mv3vawrp" path="res://Dice/Rounded Dice.fbx" id="1_yqf3k"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_inidn"]
+albedo_color = Color(0.2072, 0.36596012, 0.56, 1)
+
+[node name="Rounded Dice" unique_id=1523133584 instance=ExtResource("1_yqf3k")]
+
+[node name="Dice Low" parent="." index="0" unique_id=1583549049]
+surface_material_override/0 = SubResource("StandardMaterial3D_inidn")

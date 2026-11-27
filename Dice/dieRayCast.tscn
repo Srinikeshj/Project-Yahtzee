@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://b54dfat7njl0i"]
+
+[ext_resource type="Script" uid="uid://ci86jyo53sgfl" path="res://Dice/die_ray_cast.gd" id="1_lnfnh"]
+
+[node name="DieRayCast" type="RayCast3D" unique_id=424371036]
+target_position = Vector3(0, -0.1, 0)
+hit_from_inside = true
+script = ExtResource("1_lnfnh")

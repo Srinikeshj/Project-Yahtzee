@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://gb0efi7hx34x"]
+
+[ext_resource type="PackedScene" uid="uid://xfb4mv3vawrp" path="res://Dice/Rounded Dice.fbx" id="1_6m7aa"]
+[ext_resource type="Texture2D" uid="uid://dusd3myc60y2y" path="res://Dice/Materials/Dice_low_Rounded Dice_BaseMap.png" id="2_igfis"]
+[ext_resource type="Texture2D" uid="uid://3s7r8w3av4sl" path="res://Dice/Materials/Dice_low_Rounded Dice_MaskMap.png" id="3_tbe2m"]
+[ext_resource type="Texture2D" uid="uid://bwxals7ythw4q" path="res://Dice/Materials/Dice_low_Rounded Dice_Normal.png" id="4_kpdjy"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ouryf"]
+albedo_texture = ExtResource("2_igfis")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("4_kpdjy")
+ao_enabled = true
+ao_light_affect = 0.1
+ao_texture = ExtResource("3_tbe2m")
+ao_texture_channel = 1
+
+[node name="Rounded Dice" unique_id=1523133584 instance=ExtResource("1_6m7aa")]
+
+[node name="Dice Low" parent="." index="0" unique_id=1583549049]
+surface_material_override/0 = SubResource("StandardMaterial3D_ouryf")
