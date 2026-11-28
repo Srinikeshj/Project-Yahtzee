@@ -16,6 +16,12 @@ var canRerollMidRoll: bool = false  # Toggle this from your power-up system
 @export var sleepAngularSpeed: float = 0.15
 @export var autoRerollStrengthMultiplier: float = 0.1
 
+# Modular per-die rules (can be edited per die instance or changed by relics/upgrades)
+@export var rerolls_per_hand: int = 1
+@export var reroll_cost_override: int = -1  # -1 uses score manager default
+@export var face_flat_bonuses: Dictionary = {}  # e.g. {6: 15, 1: -5}
+@export var face_multipliers: Dictionary = {}    # e.g. {6: 1.5}
+
 var _defaultLinearDamp: float = 0.0
 var _defaultAngularDamp: float = 0.0
 var _pendingValue: int = 0
@@ -24,6 +30,7 @@ var _lastRolledValue: int = 0
 
 signal rollFinished(value: int)
 signal noRollEntered(predictedValue: int)
+signal rerollRequested(die: Node)
 
 
 func _ready() -> void:
@@ -37,7 +44,7 @@ func _ready() -> void:
 func _on_input_event(_camera: Node, event: InputEvent, _event_position: Vector3, _normal: Vector3, _shape_idx: int) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		if !isRolling:
-			_roll()
+			rerollRequested.emit(self)
 		elif canRerollMidRoll:
 			reroll_from_powerup()
 
@@ -81,6 +88,22 @@ func get_current_value() -> int:
 	if !isRolling and _lastRolledValue != 0:
 		return _lastRolledValue
 	return _get_favored_value()
+
+
+func get_starting_rerolls() -> int:
+	return max(0, rerolls_per_hand)
+
+
+func get_reroll_cost(default_cost: int) -> int:
+	return reroll_cost_override if reroll_cost_override >= 0 else default_cost
+
+
+func get_value_flat_bonus(value: int) -> int:
+	return int(face_flat_bonuses.get(value, 0))
+
+
+func get_value_multiplier(value: int) -> float:
+	return float(face_multipliers.get(value, 1.0))
 
 
 func _physics_process(_delta: float) -> void:

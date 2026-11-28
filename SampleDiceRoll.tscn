@@ -83,3 +83,20 @@ text = "HELLo"
 [node name="Score" type="Node" parent="TextEdit" unique_id=1508685055 node_paths=PackedStringArray("dice_root")]
 script = ExtResource("3_eksyt")
 dice_root = NodePath("../../Die")
+
+[node name="B_Roll" type="Button" parent="." unique_id=269688341]
+offset_left = 202.0
+offset_top = 566.0
+offset_right = 325.0
+offset_bottom = 610.0
+text = "ROLL ALL"
+
+[node name="B_Score" type="Button" parent="." unique_id=1236356529]
+offset_left = 977.0
+offset_top = 571.0
+offset_right = 1108.0
+offset_bottom = 610.0
+text = "SCORE"
+
+[connection signal="pressed" from="B_Roll" to="TextEdit/Score" method="_on_b_roll_pressed"]
+[connection signal="pressed" from="B_Score" to="TextEdit/Score" method="_on_b_score_pressed"]
