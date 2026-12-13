@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://cx20htri7q7m0"]
+
+[ext_resource type="Script" uid="uid://bhbl1iq8inoec" path="res://Dungeon/dungeon_viewer.gd" id="1_gmwpt"]
+
+[node name="DungeonManager" type="Control" unique_id=962990700]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("1_gmwpt")
