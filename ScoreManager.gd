@@ -8,7 +8,7 @@ extends Node
 @export var ante_scale_per_level: float = 0.25
 @export var point_multiplier: float = 1.0
 @export var flat_bonus: int = 0
-@export var reroll_point_cost: int = 10
+@export var reroll_point_cost: int = 1
 @export var allow_negative_score_on_reroll: bool = false
 
 # Yahtzee-inspired bonus points (scaled by roguelike multipliers)
@@ -313,7 +313,7 @@ func evaluate_dice_hand(add_to_total: bool = true) -> int:
 			has_three = true
 
 	# Yahtzee (all rolled dice match and at least 2 dice in play)
-	if values.size() >= 2 and max_of_a_kind == values.size():
+	if values.size() >= 5 and max_of_a_kind >= 5: # == values.size():
 		bonus_points += yahtzee_bonus
 		last_bonuses_awarded.append("Yahtzee")
 	elif max_of_a_kind >= 4:

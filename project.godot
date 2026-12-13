@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Yahtzee"
-run/main_scene="uid://ceqbojogvm27d"
+run/main_scene="uid://cx20htri7q7m0"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
 
