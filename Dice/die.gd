@@ -1,6 +1,9 @@
+class_name Die
 extends RigidBody3D
 
 @onready var raycasts = $RayCasts.get_children()
+
+@export var config: DieConfig
 
 var startPos: Vector3
 var rollStrength: float = 30.0
@@ -16,12 +19,6 @@ var canRerollMidRoll: bool = false  # Toggle this from your power-up system
 @export var sleepAngularSpeed: float = 0.15
 @export var autoRerollStrengthMultiplier: float = 0.1
 
-# Modular per-die rules (can be edited per die instance or changed by relics/upgrades)
-@export var rerolls_per_hand: int = 1
-@export var reroll_cost_override: int = -1  # -1 uses score manager default
-@export var face_flat_bonuses: Dictionary = {}  # e.g. {6: 15, 1: -5}
-@export var face_multipliers: Dictionary = {}    # e.g. {6: 1.5}
-
 var _defaultLinearDamp: float = 0.0
 var _defaultAngularDamp: float = 0.0
 var _pendingValue: int = 0
@@ -34,6 +31,8 @@ signal rerollRequested(die: Node)
 
 
 func _ready() -> void:
+	if config == null:
+		config = DieConfig.new()
 	startPos = global_position
 	_defaultLinearDamp = linear_damp
 	_defaultAngularDamp = angular_damp
@@ -50,7 +49,9 @@ func _on_input_event(_camera: Node, event: InputEvent, _event_position: Vector3,
 
 
 func _roll(strength: float = -1.0) -> void:
-	var power := rollStrength if strength < 0.0 else strength
+	var cfg_strength := config.roll_strength_override if config != null else -1.0
+	var base_strength := cfg_strength if cfg_strength > 0.0 else rollStrength
+	var power := base_strength if strength < 0.0 else strength
 
 	sleeping = false
 	freeze = false
@@ -90,20 +91,34 @@ func get_current_value() -> int:
 	return _get_favored_value()
 
 
-func get_starting_rerolls() -> int:
-	return max(0, rerolls_per_hand)
+func get_starting_rerolls(default_rerolls: int) -> int:
+	if config != null and config.rerolls_per_hand_override >= 0:
+		return config.rerolls_per_hand_override
+	return max(0, default_rerolls)
 
 
-func get_reroll_cost(default_cost: int) -> int:
-	return reroll_cost_override if reroll_cost_override >= 0 else default_cost
+func get_roll_cost(default_roll_cost: int) -> int:
+	if config != null and config.roll_cost_override >= 0:
+		return config.roll_cost_override
+	return default_roll_cost
+
+
+func get_reroll_cost(default_reroll_cost: int) -> int:
+	if config != null and config.reroll_cost_override >= 0:
+		return config.reroll_cost_override
+	return default_reroll_cost
 
 
 func get_value_flat_bonus(value: int) -> int:
-	return int(face_flat_bonuses.get(value, 0))
+	if config == null:
+		return 0
+	return int(config.face_flat_bonuses.get(value, 0))
 
 
 func get_value_multiplier(value: int) -> float:
-	return float(face_multipliers.get(value, 1.0))
+	if config == null:
+		return 1.0
+	return float(config.face_multipliers.get(value, 1.0))
 
 
 func _physics_process(_delta: float) -> void:

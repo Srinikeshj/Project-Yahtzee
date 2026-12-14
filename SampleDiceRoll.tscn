@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://ceqbojogvm27d"]
 
 [ext_resource type="PackedScene" uid="uid://cg65yb87odc0f" path="res://FloorTemp.tscn" id="1_h3vfs"]
+[ext_resource type="Script" uid="uid://dvh3xuw45eygg" path="res://roomInfo.gd" id="1_u3ios"]
 [ext_resource type="PackedScene" uid="uid://bfkgj3u7yk310" path="res://Dice/die.tscn" id="2_eksyt"]
 [ext_resource type="Script" uid="uid://meftj4olpb2b" path="res://ScoreManager.gd" id="3_eksyt"]
 
@@ -14,6 +15,7 @@ size = Vector3(50, 0.1, 50)
 bounce = 1.2
 
 [node name="SampleDiceRoll" type="Node3D" unique_id=1937306537]
+script = ExtResource("1_u3ios")
 
 [node name="Rounded Dice" parent="." unique_id=1523133584 instance=ExtResource("1_h3vfs")]
 transform = Transform3D(30, 0, 0, 0, 0.1, 0, 0, 0, 30, 0, 0, 0)
@@ -84,9 +86,10 @@ theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/background_color = Color(0.34, 0.34, 0.34, 0)
 text = "HELLo"
 
-[node name="Score" type="Node" parent="TextEdit" unique_id=1508685055 node_paths=PackedStringArray("dice_root")]
+[node name="Score" type="Node" parent="TextEdit" unique_id=1508685055 node_paths=PackedStringArray("dice_root", "roomNode")]
 script = ExtResource("3_eksyt")
 dice_root = NodePath("../../Die")
+roomNode = NodePath("../..")
 
 [node name="B_Roll" type="Button" parent="." unique_id=269688341]
 offset_left = 202.0

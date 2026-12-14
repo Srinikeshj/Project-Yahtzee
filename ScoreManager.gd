@@ -1,17 +1,26 @@
+class_name ScoreManager
 extends Node
 
 @export var dice_group_name: String = "Die"
 @export var dice_root: Node  # Optional: if set, gathers dice under this node instead of a group
+
+@export var roomNode: Node3D
+@export var room_info_node: Node  # Optional explicit reference to the node holding roomInfo.gd
+
+# Default die values (used when a Die's DieConfig leaves an override at -1)
+@export var default_roll_cost: int = 0
+@export var default_reroll_cost: int = 1
+@export var default_rerolls_per_die: int = 1
+@export var allow_negative_score_on_cost: bool = false
 
 # Roguelike scaling knobs (adjust from relics, upgrades, or new antes/rounds)
 @export var ante_level: int = 1
 @export var ante_scale_per_level: float = 0.25
 @export var point_multiplier: float = 1.0
 @export var flat_bonus: int = 0
-@export var reroll_point_cost: int = 1
-@export var allow_negative_score_on_reroll: bool = false
 
 # Yahtzee-inspired bonus points (scaled by roguelike multipliers)
+@export var two_of_a_kind_bonus: int = 5
 @export var three_of_a_kind_bonus: int = 10
 @export var four_of_a_kind_bonus: int = 20
 @export var full_house_bonus: int = 25
@@ -20,7 +29,12 @@ extends Node
 @export var yahtzee_bonus: int = 50
 
 var dice_list: Array[Node] = []
-var rerolls_per_die: Dictionary = {}  # die Instance ID -> rerolls left on that die
+var rerolls_per_die: Dictionary = {}  # die instance_id -> rerolls left on that die
+
+var target_points: int = 100
+var total_rolls_allowed: int = 3
+var rolls_remaining: int = 3
+
 var total_score: int = 0
 var last_hand_score: int = 0
 var last_pip_sum: int = 0
@@ -29,15 +43,68 @@ var last_bonuses_awarded: Array[String] = []
 var rerolls_remaining: int = 0
 var has_rolled_this_hand: bool = false
 var _hand_scored: bool = false
+var room_resolved: bool = false
+var room_won: bool = false
 
 signal score_updated(total_score: int, last_hand_score: int, bonuses: Array[String])
 signal rerolls_changed(rerolls_left: int)
+signal rolls_changed(rolls_left: int, total_rolls: int)
 signal hand_banked(hand_score: int, total: int)
+signal room_cleared(final_score: int, goal_points: int)
+signal room_failed(final_score: int, goal_points: int)
 
 
 func _ready() -> void:
+	load_room_info()
 	refresh_dice()
+	reset_room_game()
+	_update_score_display()
+
+
+func load_room_info(new_room_node: Node3D = null) -> void:
+	if new_room_node != null:
+		roomNode = new_room_node
+
+	var source := _find_room_info_source()
+	if source != null:
+		if "totalPoints" in source:
+			target_points = int(source.get("totalPoints"))
+		if "totalRolls" in source:
+			total_rolls_allowed = max(1, int(source.get("totalRolls")))
+	else:
+		push_warning("DiceRoomManager: Could not find totalPoints/totalRolls on roomNode; using defaults.")
+
+
+func _find_room_info_source() -> Node:
+	if room_info_node != null and is_instance_valid(room_info_node):
+		return room_info_node
+
+	if roomNode != null and is_instance_valid(roomNode):
+		if "totalPoints" in roomNode or "totalRolls" in roomNode:
+			return roomNode
+		for child in roomNode.get_children():
+			if "totalPoints" in child or "totalRolls" in child:
+				room_info_node = child
+				return child
+
+	var parent := get_parent()
+	if parent != null and ("totalPoints" in parent or "totalRolls" in parent):
+		return parent
+
+	return null
+
+
+func reset_room_game() -> void:
+	load_room_info()
+	total_score = 0
+	last_hand_score = 0
+	last_pip_sum = 0
+	last_bonuses_awarded.clear()
+	rolls_remaining = total_rolls_allowed
+	room_resolved = false
+	room_won = false
 	reset_hand_rerolls()
+	rolls_changed.emit(rolls_remaining, total_rolls_allowed)
 	_update_score_display()
 
 
@@ -66,14 +133,31 @@ func refresh_dice() -> void:
 
 func _get_die_base_rerolls(die: Node) -> int:
 	if is_instance_valid(die) and die.has_method("get_starting_rerolls"):
-		return int(die.get_starting_rerolls())
-	return 1
+		return int(die.get_starting_rerolls(default_rerolls_per_die))
+	return default_rerolls_per_die
+
+
+func _get_die_roll_cost(die: Node) -> int:
+	if is_instance_valid(die) and die.has_method("get_roll_cost"):
+		return int(die.get_roll_cost(default_roll_cost))
+	return default_roll_cost
 
 
 func _get_die_reroll_cost(die: Node) -> int:
 	if is_instance_valid(die) and die.has_method("get_reroll_cost"):
-		return int(die.get_reroll_cost(reroll_point_cost))
-	return reroll_point_cost
+		return int(die.get_reroll_cost(default_reroll_cost))
+	return default_reroll_cost
+
+
+func _spend_points(cost: int) -> bool:
+	if cost <= 0:
+		return true
+	if !allow_negative_score_on_cost and total_score < cost:
+		return false
+	total_score -= cost
+	if !allow_negative_score_on_cost:
+		total_score = max(0, total_score)
+	return true
 
 
 func _recalculate_total_rerolls() -> void:
@@ -103,49 +187,62 @@ func reset_hand_rerolls() -> void:
 	has_rolled_this_hand = false
 	_hand_scored = false
 	rerolls_changed.emit(rerolls_remaining)
-	print_debug("Hand reset. Rerolls per die: ", rerolls_per_die, " | Total rerolls: ", rerolls_remaining)
 	_update_score_display()
 
 
 func roll_all_dice() -> void:
+	if room_resolved:
+		return
 	if dice_list.is_empty():
 		refresh_dice()
 	if _any_die_rolling():
 		return
 
-	# First roll of the hand starts with each die's reroll count and does not spend a reroll
+	# Starting a new hand/roll turn consumes 1 room roll from roomInfo.totalRolls
 	if !has_rolled_this_hand or _hand_scored:
+		if rolls_remaining <= 0:
+			_evaluate_room_outcome()
+			return
+
+		var initial_cost := 0
+		for die in dice_list:
+			if is_instance_valid(die):
+				initial_cost += _get_die_roll_cost(die)
+
+		if !_spend_points(initial_cost):
+			print_debug("Not enough points to pay roll cost: ", initial_cost)
+			return
+
+		rolls_remaining -= 1
+		rolls_changed.emit(rolls_remaining, total_rolls_allowed)
 		reset_hand_rerolls()
 		has_rolled_this_hand = true
+
 		for die in dice_list:
 			if is_instance_valid(die) and die.has_method("_roll"):
 				die._roll()
-		print_debug("Initial roll all. Rerolls per die: ", rerolls_per_die, " | Total rerolls: ", rerolls_remaining)
+
 		_update_score_display()
+		score_updated.emit(total_score, last_hand_score, last_bonuses_awarded.duplicate())
 		return
 
-	# Rerolling all dice after the first roll: spend 1 reroll from each eligible die
+	# Rerolling all dice after the initial roll: spend 1 per-die reroll and its reroll cost
 	var dice_to_reroll: Array[Node] = []
-	var total_cost := 0
+	var total_reroll_cost := 0
 	for die in dice_list:
 		if !is_instance_valid(die):
 			continue
 		var die_id := die.get_instance_id()
 		if int(rerolls_per_die.get(die_id, 0)) > 0:
 			dice_to_reroll.append(die)
-			total_cost += _get_die_reroll_cost(die)
+			total_reroll_cost += _get_die_reroll_cost(die)
 
 	if dice_to_reroll.is_empty():
-		print_debug("No per-die rerolls left to reroll all. Rerolls per die: ", rerolls_per_die, " | Total rerolls: ", rerolls_remaining)
 		return
 
-	if !allow_negative_score_on_reroll and total_score < total_cost:
-		print_debug("Not enough points to reroll all (cost: ", total_cost, ") | Total rerolls: ", rerolls_remaining)
+	if !_spend_points(total_reroll_cost):
+		print_debug("Not enough points to reroll all (cost: ", total_reroll_cost, ")")
 		return
-
-	total_score -= total_cost
-	if !allow_negative_score_on_reroll:
-		total_score = max(0, total_score)
 
 	for die in dice_to_reroll:
 		var die_id := die.get_instance_id()
@@ -155,16 +252,14 @@ func roll_all_dice() -> void:
 
 	_recalculate_total_rerolls()
 	rerolls_changed.emit(rerolls_remaining)
-	print_debug("Rerolled all (", dice_to_reroll.size(), " dice). Rerolls per die: ", rerolls_per_die, " | Total rerolls: ", rerolls_remaining)
 	_update_score_display()
 	score_updated.emit(total_score, last_hand_score, last_bonuses_awarded.duplicate())
 
 
 func _on_die_reroll_requested(die: Node) -> void:
-	if !is_instance_valid(die) or _any_die_rolling():
+	if room_resolved or !is_instance_valid(die) or _any_die_rolling():
 		return
 
-	# If no roll has happened yet in this hand, treat clicking a die as the initial roll
 	if !has_rolled_this_hand or _hand_scored:
 		roll_all_dice()
 		return
@@ -172,17 +267,12 @@ func _on_die_reroll_requested(die: Node) -> void:
 	var die_id := die.get_instance_id()
 	var die_rerolls := int(rerolls_per_die.get(die_id, 0))
 	if die_rerolls <= 0:
-		print_debug("No rerolls remaining on die ", die.name, " | Rerolls per die: ", rerolls_per_die, " | Total rerolls: ", rerolls_remaining)
 		return
 
 	var cost := _get_die_reroll_cost(die)
-	if !allow_negative_score_on_reroll and total_score < cost:
-		print_debug("Not enough points to reroll (cost: ", cost, ") | Total rerolls: ", rerolls_remaining)
+	if !_spend_points(cost):
+		print_debug("Not enough points to reroll die (cost: ", cost, ")")
 		return
-
-	total_score -= cost
-	if !allow_negative_score_on_reroll:
-		total_score = max(0, total_score)
 
 	rerolls_per_die[die_id] = die_rerolls - 1
 	_recalculate_total_rerolls()
@@ -191,13 +281,12 @@ func _on_die_reroll_requested(die: Node) -> void:
 	if die.has_method("_roll"):
 		die._roll()
 
-	print_debug("Rerolled die ", die.name, " (left on die: ", rerolls_per_die[die_id], "). Rerolls per die: ", rerolls_per_die, " | Total rerolls: ", rerolls_remaining)
 	_update_score_display()
 	score_updated.emit(total_score, last_hand_score, last_bonuses_awarded.duplicate())
 
 
 func can_score_early() -> bool:
-	return has_rolled_this_hand and !_hand_scored and !_any_die_rolling()
+	return !room_resolved and has_rolled_this_hand and !_hand_scored and !_any_die_rolling()
 
 
 func score_early() -> int:
@@ -221,9 +310,9 @@ func _collect_dice_recursive(node: Node, out: Array[Node]) -> void:
 
 
 func _on_die_roll_finished(_value: int) -> void:
-	if _any_die_rolling():
+	if _any_die_rolling() or room_resolved:
 		return
-	# Preview current hand score while rerolls are still available; commit once rerolls run out
+
 	evaluate_dice_hand(false)
 	if rerolls_remaining <= 0 and !_hand_scored:
 		_commit_current_hand()
@@ -239,7 +328,28 @@ func _commit_current_hand() -> int:
 	_update_score_display()
 	score_updated.emit(total_score, last_hand_score, last_bonuses_awarded.duplicate())
 	hand_banked.emit(hand_pts, total_score)
+	_evaluate_room_outcome()
 	return hand_pts
+
+
+func _evaluate_room_outcome() -> void:
+	if room_resolved:
+		return
+
+	# Player wins immediately once total_score reaches or exceeds roomInfo.totalPoints
+	if total_score >= target_points:
+		room_resolved = true
+		room_won = true
+		_update_score_display()
+		room_cleared.emit(total_score, target_points)
+		return
+
+	# If no room rolls remain and hand is scored (or no rerolls left), player fails the room
+	if rolls_remaining <= 0 and (_hand_scored or rerolls_remaining <= 0):
+		room_resolved = true
+		room_won = false
+		_update_score_display()
+		room_failed.emit(total_score, target_points)
 
 
 func get_total_dice_value() -> int:
@@ -253,7 +363,6 @@ func get_total_dice_value() -> int:
 	return sum
 
 
-# Modular hook for per-die and per-value contributions
 func _evaluate_die_contribution(die: Node, val: int) -> Dictionary:
 	var die_flat := 0
 	var die_mult := 1.0
@@ -263,7 +372,6 @@ func _evaluate_die_contribution(die: Node, val: int) -> Dictionary:
 	if die.has_method("get_value_multiplier"):
 		die_mult *= float(die.get_value_multiplier(val))
 
-	# Add per-value triggers here (e.g., rolling 6s or 1s grants special effects)
 	return {
 		"pips": val,
 		"flat": die_flat,
@@ -312,8 +420,7 @@ func evaluate_dice_hand(add_to_total: bool = true) -> int:
 		elif c == 3:
 			has_three = true
 
-	# Yahtzee (all rolled dice match and at least 2 dice in play)
-	if values.size() >= 5 and max_of_a_kind >= 5: # == values.size():
+	if values.size() >= 5 and max_of_a_kind >= 5:
 		bonus_points += yahtzee_bonus
 		last_bonuses_awarded.append("Yahtzee")
 	elif max_of_a_kind >= 4:
@@ -322,13 +429,14 @@ func evaluate_dice_hand(add_to_total: bool = true) -> int:
 	elif max_of_a_kind >= 3:
 		bonus_points += three_of_a_kind_bonus
 		last_bonuses_awarded.append("Three of a Kind")
+	elif max_of_a_kind >= 2:
+		bonus_points += two_of_a_kind_bonus
+		last_bonuses_awarded.append("Two of a Kind")
 
-	# Full House (3 of one face + 2 of another)
 	if has_three and has_pair:
 		bonus_points += full_house_bonus
 		last_bonuses_awarded.append("Full House")
 
-	# Straights based on unique rolled faces
 	var unique_vals: Array[int] = []
 	for v in values:
 		if v not in unique_vals:
@@ -356,22 +464,20 @@ func evaluate_dice_hand(add_to_total: bool = true) -> int:
 	return final_hand_score
 
 
-# ==============================================================================
-# SCORE DISPLAY (TEMP PARENT TEXTEDIT - EASY TO REPLACE / STYLE LATER)
-# ==============================================================================
 func _update_score_display() -> void:
 	var parent_text_edit := get_parent() as TextEdit
 	if parent_text_edit == null:
 		return
 
-	var bonus_line := ", ".join(last_bonuses_awarded) if !last_bonuses_awarded.is_empty() else "None"
+	var status_text := "IN PROGRESS"
+	if room_resolved:
+		status_text = "ROOM CLEARED!" if room_won else "ROOM FAILED"
+
 	parent_text_edit.text = (
-		"Total Score: %d | Rerolls Left: %d\n" % [total_score, rerolls_remaining]
-		+ "Last Hand: %d (Pips: %d) | Reroll Cost: %d\n" % [last_hand_score, last_pip_sum, reroll_point_cost]
-		# + "Bonuses: %s\n" % bonus_line
-		# + "Ante: %d | Mult: %.2fx | Flat: +%d" % [ante_level, point_multiplier, flat_bonus]
+		"Status: %s | Score: %d / %d\n" % [status_text, total_score, target_points]
+		+ "Room Rolls Left: %d / %d | Die Rerolls Left: %d\n" % [rolls_remaining, total_rolls_allowed, rerolls_remaining]
+		+ "Last Hand: %d (Pips: %d)" % [last_hand_score, last_pip_sum]
 	)
-# ==============================================================================
 
 
 func _longest_consecutive_run(sorted_unique: Array[int]) -> int:
@@ -415,7 +521,7 @@ func reset_run_score() -> void:
 	point_multiplier = 1.0
 	flat_bonus = 0
 	last_bonuses_awarded.clear()
-	reset_hand_rerolls()
+	reset_room_game()
 
 
 func _on_b_roll_pressed() -> void:
